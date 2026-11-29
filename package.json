@@ -1,0 +1,36 @@
+{
+  "name": "hillstreet-identity",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HillStreet Identity — centralized authentication, authorization and account-management service (Better Auth on Cloudflare Workers + D1)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit",
+    "db:generate": "better-auth generate --config src/auth-cli.ts && drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply hillstreet-identity-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply hillstreet-identity-db --remote"
+  },
+  "dependencies": {
+    "@better-auth/api-key": "^1.7.29",
+    "@better-auth/mcp": "^1.7.29",
+    "@better-auth/oauth-provider": "^1.7.29",
+    "@better-auth/passkey": "^1.7.29",
+    "@sentry/cloudflare": "^9.0.0",
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.36.0",
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.0.0",
+    "auth": "^1.7.29",
+    "drizzle-kit": "^0.28.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

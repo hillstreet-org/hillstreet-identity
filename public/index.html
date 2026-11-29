@@ -1,0 +1,129 @@
+<!doctype html>
+<!--
+  HillStreet Identity — Account & Security UI (v1 shell).
+  Served by the identity service at "/". Talks directly to /api/auth/*
+  (Better Auth REST). Reusable across all HillStreet websites: embed as an
+  iframe or link users to identity.hillstreet.space.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account &amp; Security — HillStreet Identity</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; } h1 span { font-weight: 400; opacity: .6; font-size: .9rem; }
+  .panel { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+           border: 1px solid #8884; border-radius: 10px; padding: .8rem 1rem; margin: .6rem 0; }
+  .panel small { display: block; opacity: .65; }
+  button { cursor: pointer; border-radius: 8px; border: 1px solid #8886; background: #4b6bf5; color: #fff; padding: .35rem .9rem; }
+  button.ghost { background: transparent; color: inherit; }
+  #msg { min-height: 1.4rem; margin-top: 1rem; opacity: .8; }
+  #signin { border: 1px dashed #8886; border-radius: 10px; padding: 1rem; margin-top: 1rem; }
+  input { display: block; width: 100%; max-width: 320px; margin: .4rem 0; padding: .45rem; border-radius: 8px; border: 1px solid #8886; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  code { background: #8882; padding: 0 .3rem; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Account &amp; Security <span>· HillStreet Identity</span></h1>
+<div id="signin">
+  <strong>Sign in to manage your security settings</strong>
+  <div class="row">
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <button id="signin-btn">Sign in</button>
+    <button class="ghost" id="google-btn">Continue with Google</button>
+    <button class="ghost" id="github-btn">Continue with GitHub</button>
+  </div>
+  <small>Passkeys register only on this domain — client sites redirect here to sign in.</small>
+</div>
+
+<section id="panels" hidden>
+  <div class="panel"><div><strong>Personal information</strong><small id="who"></small></div><button data-act="profile">Manage</button></div>
+  <div class="panel"><div><strong>Password</strong><small>Change or reset your password</small></div><button data-act="password">Change</button></div>
+  <div class="panel"><div><strong>Two-factor authentication</strong><small>TOTP authenticator app + recovery codes</small></div><button data-act="2fa">Enable</button></div>
+  <div class="panel"><div><strong>Passkeys</strong><small>Face ID, Touch ID, Windows Hello, security keys, device PIN</small></div><button data-act="passkey">Add passkey</button></div>
+  <div class="panel"><div><strong>Recovery codes</strong><small>Recover access if you lose your authenticator</small></div><button data-act="codes">Manage</button></div>
+  <div class="panel"><div><strong>Connected accounts</strong><small>Link Google and GitHub accounts</small></div><button data-act="accounts">Manage</button></div>
+  <div class="panel"><div><strong>Devices and sessions</strong><small id="sessions"></small></div><button data-act="sessions">Review</button></div>
+  <div class="panel"><div><strong>Authorized applications</strong><small>Applications connected to your identity</small></div><button data-act="apps">Manage</button></div>
+  <div class="panel"><div><strong>Security activity</strong><small>Recent sign-ins and security events</small></div><button data-act="activity">View</button></div>
+  <button class="ghost" id="signout">Sign out</button>
+</section>
+
+<p id="msg"></p>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const msg = (t) => { $("#msg").textContent = t; };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.message || r.statusText);
+  return data;
+}
+
+async function social(provider) {
+  try {
+    const { url } = await api("/api/auth/sign-in/social", { method: "POST", body: { provider, callbackURL: "/" } });
+    location.href = url;
+  } catch (e) { msg(e.message); }
+}
+
+$("#google-btn").onclick = () => social("google");
+$("#github-btn").onclick = () => social("github");
+
+$("#signin-btn").onclick = async () => {
+  try {
+    await api("/api/auth/sign-in/email", { method: "POST",
+      body: { email: $("#email").value, password: $("#password").value } });
+    location.reload();
+  } catch (e) { msg(e.message); }
+};
+
+$("#signout").onclick = async () => { try { await api("/api-auth/sign-out".replace("api-auth","api/auth"), { method: "POST" }); location.reload(); } catch (e) { msg(e.message); } };
+
+const actions = {
+  async "2fa"() { try { const d = await api("/api/auth/two-factor/enable", { method: "POST" }); msg("Scan this TOTP URI in your authenticator app, then verify with a 6-digit code: " + (d.totpURI || "(enable flow started)")); } catch (e) { msg("2FA: " + e.message); } },
+  async "passkey"() {
+    try {
+      const o = await api("/api/auth/passkey/register/options", { method: "POST", body: { name: "My device" } });
+      // Full WebAuthn ceremony: create credential with navigator.credentials, then POST /passkey/register/verify.
+      msg("Passkey options received — complete the WebAuthn ceremony in the client integration (see README §Client integration).");
+      console.log("passkey options", o);
+    } catch (e) { msg("Passkey: " + e.message); }
+  },
+  async "codes"() { try { const d = await api("/api/auth/two-factor/backup-codes/generate", { method: "POST" }); msg("New recovery codes: " + ((d.backupCodes || []).join(" ") || "(enable 2FA first)")); } catch (e) { msg("Codes: " + e.message); } },
+  async "sessions"() { try { const d = await api("/api/auth/get-sessions", { method: "POST" }); msg((d || []).length + " active session(s): " + (d || []).map(s => s.userAgent || "device").join(" | ")); } catch (e) { msg(e.message); } },
+  async "profile"() { msg("Editable in client apps via the shared component; API: GET /api/auth/get-session (update-user)." ); },
+  async "password"() { msg("Password change UI calls /api/auth/change-password; resets go through email link."); },
+  async "accounts"() { try { const d = await api("/api/auth/list-accounts", { method: "POST" }); msg("Connected: " + (d || []).map(a => a.providerId).join(", ")); } catch (e) { msg("Accounts: " + e.message); } },
+  async "apps"() { try { const d = await api("/api/auth/oauth2/list-sessions", { method: "POST" }); msg("Authorized apps: " + ((d || []).length || 0) + " — revoke via the oauth2 revoke endpoint."); } catch (e) { msg("Authorized apps: " + e.message); } },
+  async "activity"() { msg("Security audit trail is stored server-side; surface it via the admin plugin or Sentry (see README)."); },
+};
+
+document.querySelectorAll("[data-act]").forEach(b => {
+  b.onclick = async () => { try { await actions[b.dataset.act](); } catch (e) { msg(e.message); } };
+});
+
+(async () => {
+  try {
+    const s = await api("/api/auth/get-session", { method: "POST" });
+    if (s && s.user) {
+      $("#signin").hidden = true;
+      $("#panels").hidden = false;
+      $("#who").textContent = s.user.name ? `${s.user.name} · ${s.user.email}` : s.user.email;
+    }
+  } catch (e) { /* not signed in */ }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+path	repo_path	type	purpose
+hillstreet-identity/PROJECT.md	—	doc	Project record: goal, decisions, blockers, verification status
+hillstreet-identity/data_catalog.tsv	—	doc	This catalog
+hillstreet-identity/README.md	README.md	doc	Overview, capabilities, deployment runbook (Workers + D1)
+hillstreet-identity/.github/workflows/ci.yml	.github/workflows/ci.yml	ci	Typecheck + build + wrangler dry-run bundle smoke (manual commit required — connector cannot push workflows)
+hillstreet-identity/docs/DEPLOYMENT.md	docs/DEPLOYMENT.md	doc	Platform mapping, first deploy, verification, scrypt CPU gate, rollback, known gaps
+hillstreet-identity/docs/CLIENT-APPS.md	docs/CLIENT-APPS.md	doc	How client sites consume the identity service
+hillstreet-identity/docs/PLUGINS.md	docs/PLUGINS.md	doc	Plugin inventory with verified import paths and licensing
+hillstreet-identity/package.json	package.json	code	Dependencies + scripts (better-auth, hono, drizzle sqlite, @sentry/cloudflare, wrangler)
+hillstreet-identity/tsconfig.json	tsconfig.json	code	TypeScript build config (workers-types)
+hillstreet-identity/wrangler.jsonc	wrangler.jsonc	config	Cloudflare Worker config: D1 binding, assets, vars, nodejs_compat
+hillstreet-identity/src/auth.ts	src/auth.ts	code	Better Auth factory (createAuth/getAuth) + all architecture plugins (env-driven, no secrets in source)
+hillstreet-identity/src/auth-cli.ts	src/auth-cli.ts	code	Node-only Better Auth CLI entry for db:generate (D1 stub; never bundled into the Worker)
+hillstreet-identity/src/index.ts	src/index.ts	code	Hono Worker: /api/auth/*, /health, CORS, Sentry (@sentry/cloudflare) error reporting
+hillstreet-identity/src/db/schema.ts	src/db/schema.ts	code	Core sqlite/D1 tables (user/session/account/verification); plugin tables via db:generate
+hillstreet-identity/drizzle.config.ts	drizzle.config.ts	code	SQLite/D1 migration tooling config
+hillstreet-identity/public/index.html	public/index.html	web	Account & Security UI (Profile→Settings→Security panels)
+hillstreet-identity/.env.example	.env.example	config	.dev.vars template (no real values)
+hillstreet-identity/.gitignore	.gitignore	config	Git exclusions (node_modules, dist, .env, .dev.vars, .wrangler)
+identity database (planned)	Cloudflare D1 hillstreet-identity-db	runtime	Better Auth state; analytics mirror into a hillstreet managed volume post-launch
+Google + GitHub OAuth apps (planned)	Google Cloud Console / GitHub Developer settings	external	social login for the canonical identity domain (pending decision)
+Cloudflare DNS + WAF (planned)	canonical identity domain (pending decision)	gateway	DNS, proxy, WAF allow-list, optional Turnstile/Access
+Supabase user migration (blocked)	Supabase auth.users (org paused)	migration	import existing users post-unpause (email + sub linkage)

@@ -1,0 +1,53 @@
+/**
+ * HillStreet Identity — Wrangler configuration (Cloudflare Workers + D1).
+ *
+ * Runtime: `wrangler dev` (local), `wrangler deploy` (production).
+ * - D1 binding `DB` → database `hillstreet-identity-db` (create with:
+ *     wrangler d1 create hillstreet-identity-db
+ *   then paste the printed database_id below — replace the placeholder).
+ * - Static UI served by Workers Assets from ./public (public/index.html at /).
+ * - nodejs_compat is REQUIRED: Better Auth password hashing uses Node crypto
+ *   (scrypt). CPU-time acceptance under the Workers Free 10ms limit must be
+ *   validated before production — see docs/DEPLOYMENT.md §5.
+ * - Non-secret vars live in [vars] below; secrets go in Cloudflare:
+ *     wrangler secret put BETTER_AUTH_SECRET   (and the others in .env.example)
+ *   For local dev, copy .env.example to .dev.vars instead.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hillstreet-identity",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-24",
+  "compatibility_flags": ["nodejs_compat"],
+
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hillstreet-identity-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "drizzle"
+    }
+  ],
+
+  // Non-secret configuration. Set BETTER_AUTH_URL to the canonical identity
+  // domain once decided (proposed: https://auth.hillstreet.site — pending
+  // decision vs https://identity.hillstreet.space).
+  "vars": {
+    "BETTER_AUTH_URL": "http://localhost:8787",
+    "TRUSTED_ORIGINS": "http://localhost:8787",
+    "REQUIRE_EMAIL_VERIFICATION": "false",
+    "REQUIRE_MFA": "false"
+  }
+
+  // Secrets (never in this file) — set with `wrangler secret put <NAME>`:
+  //   BETTER_AUTH_SECRET (required — openssl rand -base64 32)
+  //   RESEND_API_KEY, EMAIL_FROM
+  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+  //   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+  //   SENTRY_DSN (optional)
+}
