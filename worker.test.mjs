@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { betterAuth } from "better-auth";
+import { testUtils } from "better-auth/plugins";
 import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -57,4 +60,85 @@ test("rejects requests on a different origin", async () => {
     new Request("https://other.example/api/auth/jwks"), env,
   );
   assert.equal(response.status, 421);
+});
+
+test("rejects unsigned consent and renders configured social providers", async () => {
+  const invalid = await worker.fetch(new Request(origin + "/consent?client_id=fake"), env);
+  assert.equal(invalid.status, 400);
+  const login = await worker.fetch(new Request(origin + "/sign-in"), {
+    ...env, GOOGLE_CLIENT_ID: "fixture", GOOGLE_CLIENT_SECRET: "fixture",
+  });
+  assert.equal(login.status, 200);
+  assert.match(await login.text(), /Continue with Google/);
+});
+
+test("issues and exchanges a consented authorization code with PKCE", async () => {
+  const options = identityOptions(env);
+  const fixtureAuth = betterAuth({ ...options, plugins: [...options.plugins, testUtils()] });
+  const { test: fixture } = await fixtureAuth.$context;
+  const user = await fixture.saveUser(fixture.createUser({ email: "oauth-fixture@example.test" }));
+  const { headers } = await fixture.login({ userId: user.id });
+  const callback = "https://client.example.test/callback";
+  const adminAuth = betterAuth(identityOptions({ ...env, IDENTITY_ADMIN_USER_ID: user.id }));
+  const client = await adminAuth.api.adminCreateOAuthClient({
+    headers,
+    body: {
+      client_name: "MCP fixture",
+      redirect_uris: [callback],
+      token_endpoint_auth_method: "none",
+      require_pkce: true,
+      scope: "openid mcp:connect",
+      resources: ["https://open-connect.site/mcp"],
+    },
+  });
+  const verifier = "local-pkce-verifier-with-enough-characters-1234";
+  const query = new URLSearchParams({
+    client_id: client.client_id,
+    redirect_uri: callback,
+    response_type: "code",
+    scope: "openid mcp:connect",
+    resource: "https://open-connect.site/mcp",
+    state: "fixture-state",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256",
+  });
+  const authorizeUrl = origin + "/api/auth/oauth2/authorize?" + query;
+  const anonymous = await worker.fetch(new Request(authorizeUrl, { headers: { accept: "text/html" } }), env);
+  assert.equal(anonymous.status, 302);
+  assert.equal(new URL(anonymous.headers.get("location"), origin).pathname, "/sign-in");
+  const authorize = await worker.fetch(new Request(authorizeUrl, {
+    headers: new Headers([...headers, ["accept", "text/html"]]),
+  }), env);
+  assert.equal(authorize.status, 302, await authorize.text());
+  const consentUrl = new URL(authorize.headers.get("location"), origin);
+  assert.equal(consentUrl.pathname, "/consent");
+  assert.equal((await worker.fetch(new Request(consentUrl, { headers }), env)).status, 200);
+  const approval = await worker.fetch(new Request(origin + "/api/auth/oauth2/consent", {
+    method: "POST",
+    headers: new Headers([...headers, ["content-type", "application/json"], ["origin", origin]]),
+    body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+  }), env);
+  assert.equal(approval.status, 200);
+  const result = new URL((await approval.json()).url);
+  assert.equal(result.origin + result.pathname, callback);
+  assert.equal(result.searchParams.get("state"), "fixture-state");
+  const exchange = () => worker.fetch(new Request(origin + "/api/auth/oauth2/token", {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "authorization_code", client_id: client.client_id,
+      code: result.searchParams.get("code"), redirect_uri: callback, code_verifier: verifier,
+      resource: "https://open-connect.site/mcp",
+    }),
+  }), env);
+  const token = await exchange();
+  const tokens = await token.json();
+  assert.equal(token.status, 200, JSON.stringify(tokens));
+  assert.ok(tokens.access_token);
+  assert.ok(tokens.id_token);
+  const claims = JSON.parse(Buffer.from(tokens.access_token.split(".")[1], "base64url"));
+  assert.ok([claims.aud].flat().includes("https://open-connect.site/mcp"));
+  assert.equal(claims.sub, user.id);
+  assert.ok(claims.scope.split(" ").includes("mcp:connect"));
+  const replay = await exchange();
+  assert.equal(replay.status, 400);
 });

@@ -6,6 +6,7 @@ import {
   oauthProviderOpenIdConfigMetadata,
 } from "@better-auth/oauth-provider";
 import { D1Dialect } from "kysely-d1";
+import { consent, screenScript, signIn } from "./screens.mjs";
 
 export const mcpResource = "https://open-connect.site/mcp";
 
@@ -18,7 +19,16 @@ export function identityOptions(env) {
     throw new Error("Identity database and signing secret are required");
   }
 
+  const socialProviders = {};
+  for (const provider of ["google", "github"]) {
+    const clientId = env[provider.toUpperCase() + "_CLIENT_ID"];
+    const clientSecret = env[provider.toUpperCase() + "_CLIENT_SECRET"];
+    if (Boolean(clientId) !== Boolean(clientSecret)) throw new Error("Incomplete OAuth provider configuration");
+    if (clientId) socialProviders[provider] = { clientId, clientSecret };
+  }
+
   return {
+    socialProviders,
     appName: "HillStreet Identity",
     baseURL: origin.origin,
     secret: env.BETTER_AUTH_SECRET,
@@ -33,7 +43,7 @@ export function identityOptions(env) {
         resources: [mcpResource],
         scopes: ["openid", "profile", "email", "offline_access", "mcp:connect"],
         allowDynamicClientRegistration: false,
-        clientPrivileges: async () => false,
+        clientPrivileges: async ({ user }) => Boolean(env.IDENTITY_ADMIN_USER_ID && user.id === env.IDENTITY_ADMIN_USER_ID),
       }),
     ],
   };
@@ -46,8 +56,18 @@ export default {
       return new Response("Misdirected request", { status: 421 });
     }
 
-    const auth = betterAuth(identityOptions(env));
+    const options = identityOptions(env);
+    const auth = betterAuth(options);
     switch (url.pathname) {
+      case "/sign-in":
+        if (request.method !== "GET") break;
+        return signIn(options.socialProviders);
+      case "/consent":
+        if (request.method !== "GET") break;
+        return consent(request, auth);
+      case "/identity.js":
+        if (request.method !== "GET") break;
+        return screenScript();
       case "/.well-known/oauth-authorization-server":
       case "/.well-known/oauth-authorization-server/api/auth":
         if (request.method !== "GET") break;
