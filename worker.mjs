@@ -34,6 +34,10 @@ export function identityOptions(env) {
     secret: env.BETTER_AUTH_SECRET,
     database: { dialect: new D1Dialect({ database: env.DB }), type: "sqlite" },
     trustedOrigins: [origin.origin],
+    user: { modelName: "identityUser" },
+    session: { modelName: "identitySession" },
+    account: { modelName: "identityAccount" },
+    verification: { modelName: "identityVerification" },
     disabledPaths: ["/token"],
     plugins: [
       jwt({ disableSettingJwtHeader: true }),

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { testUtils } from "better-auth/plugins";
@@ -29,8 +30,15 @@ const env = {
 };
 
 before(async () => {
+  if (process.env.IDENTITY_SCHEMA_FIXTURE) {
+    sqlite.exec(readFileSync(process.env.IDENTITY_SCHEMA_FIXTURE, "utf8"));
+  }
+  sqlite.exec(readFileSync(new URL("./migrations/0001_better_auth_oauth.sql", import.meta.url), "utf8"));
   const migration = await getMigrations(identityOptions(env));
-  await migration.runMigrations();
+  assert.deepEqual(migration.toBeCreated, []);
+  assert.deepEqual(migration.toBeAdded, []);
+  assert.deepEqual(migration.toBeAddedIndexes, []);
+  assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
 });
 after(() => sqlite.close());
 
