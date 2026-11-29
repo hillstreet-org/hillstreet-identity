@@ -22,7 +22,15 @@ export function signIn(providers) {
   const google = providers.google ? '<button name="provider" value="google">Continue with Google</button>' : "";
   const github = providers.github ? '<button name="provider" value="github">Continue with GitHub</button>' : "";
   if (!google && !github) return page("Sign-in unavailable", "<p>No identity provider is configured.</p>", 503);
-  return page("Sign in", `<form method="post" data-action="sign-in/social">${google}${github}</form>`);
+  return page("Sign in", `<form method="post" data-action="sign-in/social">${google}${github}</form><p><a href="/security">Account security</a></p>`);
+}
+
+export async function accountSecurity(request, auth) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return page("Account security", '<p><a href="/sign-in">Sign in</a> before managing passkeys.</p>', 401);
+  }
+  return page("Account security", '<h2>Passkeys</h2><button id="add-passkey" type="button">Add a passkey</button>');
 }
 
 export async function consent(request, auth) {
@@ -78,6 +86,37 @@ form?.addEventListener("submit", async (event) => {
   } catch {
     status.textContent = "Could not continue. Restart from the application and try again.";
     buttons.forEach((item) => { item.disabled = false; });
+  }
+});
+
+const addPasskey = document.getElementById("add-passkey");
+addPasskey?.addEventListener("click", async () => {
+  const status = document.getElementById("status");
+  addPasskey.disabled = true;
+  try {
+    if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON) {
+      status.textContent = "Use an updated browser to add a passkey.";
+      return;
+    }
+    const options = await fetch("/api/auth/passkey/generate-register-options");
+    if (!options.ok) {
+      status.textContent = "Sign in again before adding a passkey.";
+      return;
+    }
+    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(await options.json());
+    const credential = await navigator.credentials.create({ publicKey });
+    if (!credential?.toJSON) throw new Error("Passkey response unavailable");
+    const result = await fetch("/api/auth/passkey/verify-registration", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ response: credential.toJSON() }),
+    });
+    if (!result.ok) throw new Error("Passkey registration failed");
+    status.textContent = "Passkey added.";
+  } catch {
+    status.textContent = "Could not add the passkey. Try again.";
+  } finally {
+    addPasskey.disabled = false;
   }
 });
 `, { headers: { ...headers, "content-type": "text/javascript; charset=utf-8" } });

@@ -161,3 +161,23 @@ test("issues passkey options for the configured origin and protects enrollment",
   const enrollment = await worker.fetch(new Request(origin + "/api/auth/passkey/generate-register-options"), env);
   assert.equal(enrollment.status, 401);
 });
+
+test("renders passkey enrollment only for a signed-in identity user", async () => {
+  const endpoint = origin + "/security";
+  const anonymous = await worker.fetch(new Request(endpoint), env);
+  assert.equal(anonymous.status, 401);
+  assert.doesNotMatch(await anonymous.text(), /id="add-passkey"/);
+
+  const options = identityOptions(env);
+  const fixtureAuth = betterAuth({ ...options, plugins: [...options.plugins, testUtils()] });
+  const { test: fixture } = await fixtureAuth.$context;
+  const user = await fixture.saveUser(fixture.createUser({ email: "passkey-fixture@example.test" }));
+  const { headers } = await fixture.login({ userId: user.id });
+  const page = await worker.fetch(new Request(endpoint, { headers }), env);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.match(await page.text(), /Add a passkey/);
+  const challenge = await worker.fetch(new Request(origin + "/api/auth/passkey/generate-register-options", { headers }), env);
+  assert.equal(challenge.status, 200);
+  assert.equal((await challenge.json()).rp.id, new URL(origin).hostname);
+});
