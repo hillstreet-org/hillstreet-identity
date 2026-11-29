@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hillstreet-identity",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "routes": [
+    { "pattern": "id.hillstreet.space/*", "zone_name": "hillstreet.space" }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hillstreet-identity",
+      "database_id": "fe1aa6a2-911e-4ac8-b511-510a218a472f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    { "binding": "KV", "id": "a59c3f29f9fd4cf39bf87f2fe11b3601" }
+  ]
+}

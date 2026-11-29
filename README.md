@@ -12,3 +12,5 @@ Run `npm ci` and `npm test` with Node 24. The tests apply the version-matched sc
 - Integrate authorization and callback flows in each application. Preserve existing account identifiers through an explicit issuer-and-subject mapping and retain each application's own authorization.
 - Configure the Open Connect resource server to validate issuer, audience, expiration, and scopes before resolving the local identity and permissions. Verify anonymous requests receive the MCP bearer challenge and authorized sessions can initialize and list tools. Any Cloudflare Access exception must follow application-level authorization testing.
 - Keep the live identity and app deployments on their existing bindings until the staged flows pass. This source package does not contain provider credentials, client registrations,.
+
+The Worker entry point is `worker.mjs`. The earlier TypeScript and Drizzle scaffold is retained for reference in `docs/SCAFFOLD.md`. Its plugins and schema have yet to be integrated into the deployed Worker entry point.

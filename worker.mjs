@@ -63,6 +63,11 @@ export default {
     const options = identityOptions(env);
     const auth = betterAuth(options);
     switch (url.pathname) {
+      case "/health":
+        if (request.method !== "GET") break;
+        await env.DB.prepare("SELECT id FROM identityUser LIMIT 1").bind().all();
+        return Response.json({ service: "hillstreet-identity", status: "ok" });
+      case "/":
       case "/sign-in":
         if (request.method !== "GET") break;
         return signIn(options.socialProviders);
