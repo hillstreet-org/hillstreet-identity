@@ -1,0 +1,15 @@
+{
+  "name": "hillstreet-identity",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test"
+  },
+  "type": "module",
+  "dependencies": {
+    "@better-auth/oauth-provider": "1.7.29",
+    "better-auth": "1.7.29",
+    "kysely": "0.29.9",
+    "kysely-d1": "0.4.0"
+  },
+  "private": true
+}

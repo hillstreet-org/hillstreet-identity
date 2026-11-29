@@ -1,0 +1,14 @@
+# HillStreet Identity OAuth foundation
+
+This Cloudflare Worker module adapts the existing HillStreet Better Auth provider design to D1. It pins Better Auth and its OAuth provider to 1.7.29 and declares the Open Connect MCP resource. Dynamic and user-managed client registration are disabled.
+
+Run `npm ci` and `npm test` with Node 24. The tests apply the version-matched schema to disposable SQLite through the D1 adapter and verify authorization-server metadata, OIDC metadata, and canonical-host enforcement. Runtime bindings are `DB`, `BETTER_AUTH_URL` (a canonical HTTPS origin without a trailing slash), and `BETTER_AUTH_SECRET` (an independently generated secret).
+
+## Release gates
+
+- Review the generated schema against the existing identity D1 schema before applying any migration. Validate on isolated D1 and test code redemption and refresh-token replay under concurrency.
+- Complete central sign-in and consent pages, then configure Google and GitHub with their registered identity callbacks and test passwordless factor enrollment.
+- Register separate reviewed clients for HillStreet, Open Connect, Master Kanor Case, and Open Teleset. Use exact callbacks and S256 PKCE. Register the MCP client separately, with the MCP resource audience.
+- Integrate authorization and callback flows in each application. Preserve existing account identifiers through an explicit issuer-and-subject mapping and retain each application's own authorization.
+- Configure the Open Connect resource server to validate issuer, audience, expiration, and scopes before resolving the local identity and permissions. Verify anonymous requests receive the MCP bearer challenge and authorized sessions can initialize and list tools. Any Cloudflare Access exception must follow application-level authorization testing.
+- Keep the live identity and app deployments on their existing bindings until the staged flows pass. This source package does not contain provider credentials, consent or sign-in pages, client registrations, or a production database migration.
