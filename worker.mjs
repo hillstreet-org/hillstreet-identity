@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
 import {
   oauthProvider,
   oauthProviderAuthServerMetadata,
@@ -41,6 +42,14 @@ export function identityOptions(env) {
     disabledPaths: ["/token"],
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
+      passkey({
+        rpID: origin.hostname,
+        origin: origin.origin,
+        rpName: "HillStreet Identity",
+        authenticatorSelection: { userVerification: "required" },
+        registration: { requireSession: true },
+        schema: { passkey: { modelName: "identityPasskey" } },
+      }),
       oauthProvider({
         loginPage: "/sign-in",
         consentPage: "/consent",

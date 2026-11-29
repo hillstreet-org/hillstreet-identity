@@ -34,6 +34,7 @@ before(async () => {
     sqlite.exec(readFileSync(process.env.IDENTITY_SCHEMA_FIXTURE, "utf8"));
   }
   sqlite.exec(readFileSync(new URL("./migrations/0001_better_auth_oauth.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("./migrations/0002_identity_passkeys.sql", import.meta.url), "utf8"));
   const migration = await getMigrations(identityOptions(env));
   assert.deepEqual(migration.toBeCreated, []);
   assert.deepEqual(migration.toBeAdded, []);
@@ -149,4 +150,14 @@ test("issues and exchanges a consented authorization code with PKCE", async () =
   assert.ok(claims.scope.split(" ").includes("mcp:connect"));
   const replay = await exchange();
   assert.equal(replay.status, 400);
+});
+
+test("issues passkey options for the configured origin and protects enrollment", async () => {
+  const options = await worker.fetch(new Request(origin + "/api/auth/passkey/generate-authenticate-options"), env);
+  assert.equal(options.status, 200);
+  const challenge = await options.json();
+  assert.equal(challenge.rpId, new URL(origin).hostname);
+  assert.equal(challenge.userVerification, "required");
+  const enrollment = await worker.fetch(new Request(origin + "/api/auth/passkey/generate-register-options"), env);
+  assert.equal(enrollment.status, 401);
 });

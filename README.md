@@ -14,3 +14,5 @@ Run `npm ci` and `npm test` with Node 24. The tests apply the version-matched sc
 - Keep the live identity and app deployments on their existing bindings until the staged flows pass. This source package does not contain provider credentials, client registrations,.
 
 The Worker entry point is `worker.mjs`. The earlier TypeScript and Drizzle scaffold is retained for reference in `docs/SCAFFOLD.md`. Its plugins and schema have yet to be integrated into the deployed Worker entry point.
+
+Passkey support uses the identity hostname as its WebAuthn relying party and requires an existing identity session for enrollment. Migration `0002_identity_passkeys.sql` adds the credential store alongside the legacy passkey table. Before exposing the passkey endpoints, add enrollment and sign-in controls and verify the complete WebAuthn ceremony and OAuth continuation.
