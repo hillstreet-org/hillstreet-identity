@@ -7,7 +7,7 @@ import {
   oauthProviderOpenIdConfigMetadata,
 } from "@better-auth/oauth-provider";
 import { D1Dialect } from "kysely-d1";
-import { consent, screenScript, signIn } from "./screens.mjs";
+import { accountSecurity, consent, screenScript, signIn } from "./screens.mjs";
 
 export const mcpResource = "https://open-connect.site/mcp";
 
@@ -80,6 +80,9 @@ export default {
       case "/sign-in":
         if (request.method !== "GET") break;
         return signIn(options.socialProviders);
+      case "/security":
+        if (request.method !== "GET") break;
+        return accountSecurity(request, auth);
       case "/consent":
         if (request.method !== "GET") break;
         return consent(request, auth);
